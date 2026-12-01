@@ -18,12 +18,17 @@ from .database.database import create_db_and_tables
 parser = argparse.ArgumentParser()
 parser.add_argument("--host", action="store", type=str, default="0.0.0.0", help="Host the server is bound to (default: %(default)s).")
 parser.add_argument("--port", action="store", type=int, default=8000, help="Port the server listens to (default: %(default)s).")
+parser.add_argument("--ssl-certfile", type=str, help="Path to the TLS certificate file.")
+parser.add_argument("--ssl-keyfile", type=str, help="Path to the TLS private key file.")
 
 logger = logging.getLogger(f"{__name__}")
 
 
 def main(args=None, run_server: bool = True):
     args = parser.parse_args(args)  # parse here, not above because pytest system exit 2
+    if (args.ssl_certfile is None) != (args.ssl_keyfile is None):
+        parser.error("--ssl-certfile and --ssl-keyfile must be specified together.")
+
     logger.info(f"✨ Welcome to the photobooth-app v{version('photobooth-app')} ✨")
 
     logger.info("Booting app, this can take some time depending on installed extras...")
@@ -37,7 +42,17 @@ def main(args=None, run_server: bool = True):
     logger.info(f"photobooth directory: {Path(__file__).parent.resolve()}")
     logger.info(f"working directory: {Path.cwd().resolve()}")
 
-    server = uvicorn.Server(uvicorn.Config(app=app, host=host, port=port, log_level="info", workers=None))
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app=app,
+            host=host,
+            port=port,
+            log_level="info",
+            workers=None,
+            ssl_certfile=args.ssl_certfile,
+            ssl_keyfile=args.ssl_keyfile,
+        )
+    )
 
     # adjust logging after uvicorn setup
     container.logging_service.uvicorn()
